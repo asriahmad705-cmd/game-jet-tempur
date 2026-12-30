@@ -37,12 +37,13 @@ button:active{transform:scale(.95)}
 #msg small{font-size:12px;letter-spacing:.3em;color:#8bd8ff}
 #msg .launch{padding:14px 38px;background:#14618b;border:1px solid #81d8ff;border-radius:8px;box-shadow:0 0 30px #2ea8ff44}
 #msg p{font-size:13px;color:#c4d8e9;margin:0}
+#quality{position:absolute;right:14px;top:58px;z-index:5;background:#071525;color:white;padding:8px;border-radius:8px;border:1px solid #b5e5ff55}
 </style>
 </head>
 <body>
 <div id="wrap">
 <div id="hud"></div><button id="audioToggle" aria-pressed="false">Audio: OFF</button>
-<label id="sunbox">Matahari <input id="sunset" type="range" min="-4" max="75" value="25"></label>
+<select id="quality" aria-label="Kualitas grafis"><option value="low">Grafis rendah</option><option value="medium" selected>Grafis sedang</option><option value="high">Grafis tinggi</option></select><label id="sunbox">Matahari <input id="sunset" type="range" min="-4" max="75" value="25"></label>
 <div id="msg">Memuat…</div>
 <div class="pad" id="dir"><button data-k="up" style="grid-area:up" aria-label="Naik">▲</button><button data-k="left" style="grid-area:left" aria-label="Kiri">◀</button><button data-k="down" style="grid-area:down" aria-label="Turun">▼</button><button data-k="right" style="grid-area:right" aria-label="Kanan">▶</button></div>
 <div class="pad" id="act"><button data-k="fire" id="fire">Tembak</button></div>
@@ -142,10 +143,12 @@ const trunks=new THREE.InstancedMesh(new THREE.CylinderGeometry(.09,.16,1,5),mat
 const crowns=new THREE.InstancedMesh(new THREE.ConeGeometry(.8,2.8,7),mat(0x234b3d,0,.95),treeCount);
 trunks.frustumCulled=crowns.frustumCulled=false;S.add(trunks,crowns);
 for(let i=0;i<treeCount;i++)treeWorld.push({x:(Math.random()-.5)*165,z:-70-Math.random()*230,h:.7+Math.random()*.9});
+let forestSeed=null;
 function forest(){
+ if(forestSeed!==seedI){forestSeed=seedI;for(const a of treeWorld)a.cachedHeight=undefined;}
  for(let i=0;i<treeCount;i++){
  const a=treeWorld[i];let z=((a.z+dist+300)%230+230)%230-300;
- const h=H(a.x,z-dist),scale=h>1.5&&h<9?a.h:0;
+ const worldZ=z-dist;if(a.cachedHeight===undefined||Math.abs(worldZ-a.cachedZ)>1){a.cachedHeight=H(a.x,worldZ);a.cachedZ=worldZ}const h=a.cachedHeight,scale=h>1.5&&h<9?a.h:0;
  dummy.position.set(a.x,h+.5*scale,z);dummy.scale.setScalar(scale);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);
  dummy.position.y=h+1.8*scale;dummy.updateMatrix();crowns.setMatrixAt(i,dummy.matrix);
  }
@@ -312,15 +315,16 @@ function update(){
 }
 function resize(){const w=wrap.clientWidth,h=wrap.clientHeight;R.setSize(w,h);cam.aspect=w/h;cam.fov=w<h?85:65;cam.updateProjectionMatrix()}
 addEventListener('resize',resize);resize();
+$('quality').onchange=()=>{const q=$('quality').value;R.setPixelRatio(Math.min(devicePixelRatio,{low:.8,medium:1.35,high:2}[q]));resize();trunks.count=crowns.count=q==='low'?90:q==='medium'?160:220;clouds.forEach(({c},i)=>c.visible=i<(q==='low'?12:q==='medium'?24:32));};$('quality').onchange();
 function loop(now){
-  acc+=Math.min(now-last,100);last=now;
+  if(document.hidden){if(audioCtx)audioGain.gain.setTargetAtTime(0,audioCtx.currentTime,.1);last=now;acc=0;requestAnimationFrame(loop);return}acc+=last?Math.min(now-last,100):0;last=now;
   while(acc>=16.67){
     let scroll=0;if(state==='play'){const before=dist;update();scroll=dist-before}
     fire.step(1/60,scroll);smoke.step(1/60,scroll);
     if(crash>0&&(crash-=1/60)<=0)msg.style.display='flex';
     acc-=16.67}
   const P=jet.position;cam.position.lerp(cameraTarget.set(P.x*.88,P.y+3.5,11),.12);cam.lookAt(P.x,P.y+.8,-10);aim.position.set(P.x,P.y+.2,P.z-30);
-  $('hud').textContent='Skor: '+score+'   Terbaik: '+best;
+  const hudText='Skor: '+score+'   Terbaik: '+best;if($('hud').textContent!==hudText)$('hud').textContent=hudText;
   dome.position.copy(cam.position);disc.position.copy(sunDir).multiplyScalar(320).add(cam.position);
   for(const {c,z} of clouds)c.position.z=((z+dist)%280+280)%280-260;
 if(audioCtx){audioGain.gain.setTargetAtTime(!muted&&state==='play'&&!document.hidden?.22:0,audioCtx.currentTime,.15);windFilter.frequency.setTargetAtTime(650+Math.min(score,600)*.7,audioCtx.currentTime,.2)}
