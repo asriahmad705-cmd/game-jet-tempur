@@ -44,12 +44,13 @@ button:active{transform:scale(.95)}
 @media(orientation:portrait) and (pointer:coarse){#rotateHint{display:flex}#wrap{visibility:hidden}}
 @media(orientation:landscape) and (pointer:coarse){#dir{transform:scale(.78);transform-origin:bottom left;bottom:8px}#act{transform:scale(.82);transform-origin:bottom right;bottom:8px}#wrap{height:100dvh}}
 #quality{position:absolute;right:14px;top:58px;z-index:5;background:#071525;color:white;padding:8px;border-radius:8px;border:1px solid #b5e5ff55}
+#quality option[value='4k']{font-weight:800;color:#ffdf82}
 </style>
 </head>
 <body>
 <div id="wrap">
 <div id="hud"></div><button id="audioToggle" aria-pressed="false">Audio: OFF</button>
-<button id="installBtn" hidden>Install Game</button><select id="quality" aria-label="Kualitas grafis"><option value="low">Grafis rendah</option><option value="medium" selected>Grafis sedang</option><option value="high">Grafis tinggi</option></select><label id="sunbox">Matahari <input id="sunset" type="range" min="-4" max="75" value="25"></label>
+<button id="installBtn" hidden>Install Game</button><select id="quality" aria-label="Kualitas grafis"><option value="low">Grafis rendah</option><option value="medium" selected>Grafis sedang</option><option value="high">Grafis tinggi</option><option value="4k">Ultra 4K (sangat berat)</option></select><label id="sunbox">Matahari <input id="sunset" type="range" min="-4" max="75" value="25"></label>
 <div id="msg">Memuat…</div>
 <div class="pad" id="dir"><button data-k="up" style="grid-area:up" aria-label="Naik">▲</button><button data-k="left" style="grid-area:left" aria-label="Kiri">◀</button><button data-k="down" style="grid-area:down" aria-label="Turun">▼</button><button data-k="right" style="grid-area:right" aria-label="Kanan">▶</button></div>
 <div class="pad" id="act"><button data-k="fire" id="fire">Tembak</button></div>
@@ -58,7 +59,7 @@ button:active{transform:scale(.95)}
 <script>
 const $=id=>document.getElementById(id),wrap=$('wrap'),msg=$('msg'),keys={};
 try{
-const R=new THREE.WebGLRenderer({antialias:true});
+const R=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance',precision:'highp'});
 R.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(pointer:coarse)').matches?1.35:1.8));wrap.prepend(R.domElement);
 const S=new THREE.Scene();S.fog=new THREE.FogExp2(0x8cc4ea,.008);
 const cam=new THREE.PerspectiveCamera(65,1,.1,400);const cameraTarget=new THREE.Vector3();cam.position.set(0,12.5,11);
@@ -160,13 +161,13 @@ function forest(){
  }
  trunks.instanceMatrix.needsUpdate=crowns.instanceMatrix.needsUpdate=true;
 }
-const C=3,geo=new THREE.PlaneGeometry(180,300,60,100);
+const C=3,geo=new THREE.PlaneGeometry(180,300,80,140);
 geo.rotateX(-Math.PI/2);geo.translate(0,0,-120);
 const pos=geo.attributes.position,col=new Float32Array(pos.count*3),tone=new THREE.Color();
 geo.setAttribute('color',new THREE.BufferAttribute(col,3));
 const land=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,flatShading:false,roughness:.95,metalness:0}));
 land.frustumCulled=false;S.add(land);
-const COLS=61,ROWS=101,hs=new Float32Array(pos.count);
+const COLS=81,ROWS=141,hs=new Float32Array(pos.count);
 const cLow=lin('#5c9a50'),cForest=lin('#3f6b3f'),cRock=lin('#7b7268'),cCliff=lin('#5f5851'),cSnow=lin('#f1f6fb');
 const clamp01=v=>v<0?0:v>1?1:v;
 let dist=0,cell=null;
@@ -320,8 +321,8 @@ function update(){
   }
 }
 function resize(){const w=wrap.clientWidth,h=wrap.clientHeight;R.setSize(w,h);cam.aspect=w/h;cam.fov=w<h?85:65;cam.updateProjectionMatrix()}
-addEventListener('resize',resize);resize();
-$('quality').onchange=()=>{const q=$('quality').value;R.setPixelRatio(Math.min(devicePixelRatio,{low:.8,medium:1.35,high:2}[q]));resize();trunks.count=crowns.count=q==='low'?90:q==='medium'?160:220;clouds.forEach(({c},i)=>c.visible=i<(q==='low'?12:q==='medium'?24:32));};$('quality').onchange();
+function applyQuality(){const q=$('quality').value,w=Math.max(1,wrap.clientWidth),h=Math.max(1,wrap.clientHeight);const dpr=q==='4k'?Math.min(3840/Math.max(w,h),devicePixelRatio*2.5):Math.min(devicePixelRatio,{low:.8,medium:1.35,high:2.5}[q]);R.setPixelRatio(dpr);trunks.count=crowns.count=q==='low'?90:q==='medium'?160:220;clouds.forEach(({c},i)=>c.visible=i<(q==='low'?12:q==='medium'?24:32));resize()}
+addEventListener('resize',applyQuality);$('quality').onchange=applyQuality;applyQuality();
 function loop(now){
   if(document.hidden){if(audioCtx)audioGain.gain.setTargetAtTime(0,audioCtx.currentTime,.1);last=now;acc=0;requestAnimationFrame(loop);return}acc+=last?Math.min(now-last,100):0;last=now;
   while(acc>=16.67){
