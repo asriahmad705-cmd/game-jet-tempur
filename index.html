@@ -48,7 +48,7 @@ try{
 const R=new THREE.WebGLRenderer({antialias:true});
 R.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(pointer:coarse)').matches?1.35:1.8));wrap.prepend(R.domElement);
 const S=new THREE.Scene();S.fog=new THREE.FogExp2(0x8cc4ea,.008);
-const cam=new THREE.PerspectiveCamera(65,1,.1,400);
+const cam=new THREE.PerspectiveCamera(65,1,.1,400);const cameraTarget=new THREE.Vector3();cam.position.set(0,12.5,11);
 const hemi=new THREE.HemisphereLight(0xffffff,0x38523a,.6);S.add(hemi);
 const sun=new THREE.DirectionalLight(0xffffff,.7);sun.position.set(5,10,6);S.add(sun);
 R.outputEncoding=THREE.sRGBEncoding;R.toneMapping=THREE.ACESFilmicToneMapping;R.toneMappingExposure=1.1;
@@ -130,6 +130,21 @@ for(let i=0;i<18;i++){const x=30+Math.random()*68,y=35+Math.random()*58,r=15+Mat
 const cloudTexture=new THREE.CanvasTexture(cloudCanvas);
 const clouds=[];
 for(let i=0;i<32;i++){const c=new THREE.Sprite(new THREE.SpriteMaterial({map:cloudTexture,transparent:true,opacity:.65,depthWrite:false}));c.position.set((Math.random()-.5)*250,30+Math.random()*25,-Math.random()*260);c.scale.set(32+Math.random()*28,10+Math.random()*8,1);S.add(c);clouds.push({c,z:c.position.z});}
+// Decorative alpine scenery, batched into two draw calls.
+const treeCount=220,treeWorld=[],dummy=new THREE.Object3D();
+const trunks=new THREE.InstancedMesh(new THREE.CylinderGeometry(.09,.16,1,5),mat(0x594737),treeCount);
+const crowns=new THREE.InstancedMesh(new THREE.ConeGeometry(.8,2.8,7),mat(0x234b3d,0,.95),treeCount);
+trunks.frustumCulled=crowns.frustumCulled=false;S.add(trunks,crowns);
+for(let i=0;i<treeCount;i++)treeWorld.push({x:(Math.random()-.5)*165,z:-70-Math.random()*230,h:.7+Math.random()*.9});
+function forest(){
+ for(let i=0;i<treeCount;i++){
+ const a=treeWorld[i];let z=((a.z+dist+300)%230+230)%230-300;
+ const h=H(a.x,z-dist),scale=h>1.5&&h<9?a.h:0;
+ dummy.position.set(a.x,h+.5*scale,z);dummy.scale.setScalar(scale);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);
+ dummy.position.y=h+1.8*scale;dummy.updateMatrix();crowns.setMatrixAt(i,dummy.matrix);
+ }
+ trunks.instanceMatrix.needsUpdate=crowns.instanceMatrix.needsUpdate=true;
+}
 const C=3,geo=new THREE.PlaneGeometry(180,300,60,100);
 geo.rotateX(-Math.PI/2);geo.translate(0,0,-120);
 const pos=geo.attributes.position,col=new Float32Array(pos.count*3),tone=new THREE.Color();
@@ -158,7 +173,7 @@ function terrain(){
       const hz=hs[Math.min(ROWS-1,r+1)*COLS+c]-hs[Math.max(0,r-1)*COLS+c];
       const cliff=clamp01((Math.hypot(hx,hz)/6-.75)/.7);
       tone.copy(cLow).lerp(cForest,clamp01((h-1.5)/3.5)).lerp(cRock,clamp01((h-7.5)/3.5)).lerp(cCliff,cliff*.8).lerp(cSnow,clamp01((h-12)/2.5)*(1-cliff*.85));
-      tone.toArray(col,i*3);
+      tone.multiplyScalar(.94+.12*ih(c,r-k));tone.toArray(col,i*3);
     }
   }
   pos.needsUpdate=true;geo.attributes.color.needsUpdate=true;geo.computeVertexNormals();
@@ -286,11 +301,11 @@ function loop(now){
     fire.step(1/60,scroll);smoke.step(1/60,scroll);
     if(crash>0&&(crash-=1/60)<=0)msg.style.display='flex';
     acc-=16.67}
-  const P=jet.position;cam.position.lerp(new THREE.Vector3(P.x*.88,P.y+3.5,11),.12);cam.lookAt(P.x,P.y+.8,-10);aim.position.set(P.x,P.y+.2,P.z-30);
+  const P=jet.position;cam.position.lerp(cameraTarget.set(P.x*.88,P.y+3.5,11),.12);cam.lookAt(P.x,P.y+.8,-10);aim.position.set(P.x,P.y+.2,P.z-30);
   $('hud').textContent='Skor: '+score+'   Terbaik: '+best;
   dome.position.copy(cam.position);disc.position.copy(sunDir).multiplyScalar(320).add(cam.position);
   for(const {c,z} of clouds)c.position.z=((z+dist)%280+280)%280-260;
-terrain();R.render(S,cam);requestAnimationFrame(loop);
+terrain();forest();R.render(S,cam);requestAnimationFrame(loop);
 }
 const sl=$('sunset');let sunTimer;sl.oninput=()=>{clearTimeout(sunTimer);sunTimer=setTimeout(()=>setSun(+sl.value),120)};sl.onchange=()=>sl.blur();setSun(+sl.value);
 jet.position.set(0,9,0);
