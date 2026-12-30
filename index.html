@@ -26,6 +26,11 @@ button{height:58px;border:2px solid #fff8;border-radius:14px;background:#0007;co
 #msg{backdrop-filter:blur(6px);font-weight:600;letter-spacing:.04em;background:linear-gradient(135deg,#07172cce,#19374c99)}
 button{background:linear-gradient(145deg,#274c69bb,#08182bcc);box-shadow:0 4px 15px #0005}
 button:active{transform:scale(.95)}
+#wrap{background:linear-gradient(#5689b5,#b9d6e9)}
+#msg{font-size:clamp(1rem,2.4vw,1.4rem)}
+#sunbox{border:1px solid #b5e5ff33}
+#sunbox input{accent-color:#9cdcff}
+@media(pointer:fine){.pad{opacity:.45}.pad:hover{opacity:1}}
 </style>
 </head>
 <body>
@@ -42,7 +47,7 @@ const $=id=>document.getElementById(id),wrap=$('wrap'),msg=$('msg'),keys={};
 try{
 const R=new THREE.WebGLRenderer({antialias:true});
 R.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(pointer:coarse)').matches?1.35:1.8));wrap.prepend(R.domElement);
-const S=new THREE.Scene();S.fog=new THREE.Fog(0x8cc4ea,80,260);
+const S=new THREE.Scene();S.fog=new THREE.FogExp2(0x8cc4ea,.008);
 const cam=new THREE.PerspectiveCamera(65,1,.1,400);
 const hemi=new THREE.HemisphereLight(0xffffff,0x38523a,.6);S.add(hemi);
 const sun=new THREE.DirectionalLight(0xffffff,.7);sun.position.set(5,10,6);S.add(sun);
@@ -281,13 +286,13 @@ function loop(now){
     fire.step(1/60,scroll);smoke.step(1/60,scroll);
     if(crash>0&&(crash-=1/60)<=0)msg.style.display='flex';
     acc-=16.67}
-  const P=jet.position;cam.position.set(P.x*.95,P.y+3.2,10);cam.lookAt(P.x,P.y+.8,-10);aim.position.set(P.x,P.y+.2,P.z-30);
+  const P=jet.position;cam.position.lerp(new THREE.Vector3(P.x*.88,P.y+3.5,11),.12);cam.lookAt(P.x,P.y+.8,-10);aim.position.set(P.x,P.y+.2,P.z-30);
   $('hud').textContent='Skor: '+score+'   Terbaik: '+best;
   dome.position.copy(cam.position);disc.position.copy(sunDir).multiplyScalar(320).add(cam.position);
   for(const {c,z} of clouds)c.position.z=((z+dist)%280+280)%280-260;
 terrain();R.render(S,cam);requestAnimationFrame(loop);
 }
-const sl=$('sunset');sl.oninput=()=>setSun(+sl.value);sl.onchange=()=>sl.blur();setSun(+sl.value);
+const sl=$('sunset');let sunTimer;sl.oninput=()=>{clearTimeout(sunTimer);sunTimer=setTimeout(()=>setSun(+sl.value),120)};sl.onchange=()=>sl.blur();setSun(+sl.value);
 jet.position.set(0,9,0);
 msg.textContent='Jet Tembus Gunung 3D\nPanah/WASD: terbang · Spasi: tembak\nKetuk atau tekan Enter untuk mulai';
 msg.onclick=reset;
