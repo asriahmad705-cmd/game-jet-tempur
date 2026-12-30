@@ -31,11 +31,17 @@ button:active{transform:scale(.95)}
 #sunbox{border:1px solid #b5e5ff33}
 #sunbox input{accent-color:#9cdcff}
 @media(pointer:fine){.pad{opacity:.45}.pad:hover{opacity:1}}
+#audioToggle{position:absolute;right:14px;top:12px;z-index:5;height:38px;padding:0 14px;font-size:12px;border:1px solid #a5dcff66;border-radius:8px}
+#msg{flex-direction:column;gap:18px;z-index:3;background:radial-gradient(ellipse at 50% 35%,#163f6077,#030b17ed)}
+#msg h1{font-size:clamp(28px,6vw,64px);line-height:1.05;letter-spacing:.09em;margin:0;color:#e5f6ff;text-shadow:0 0 35px #5abfff88}
+#msg small{font-size:12px;letter-spacing:.3em;color:#8bd8ff}
+#msg .launch{padding:14px 38px;background:#14618b;border:1px solid #81d8ff;border-radius:8px;box-shadow:0 0 30px #2ea8ff44}
+#msg p{font-size:13px;color:#c4d8e9;margin:0}
 </style>
 </head>
 <body>
 <div id="wrap">
-<div id="hud"></div>
+<div id="hud"></div><button id="audioToggle" aria-pressed="false">Audio: OFF</button>
 <label id="sunbox">Matahari <input id="sunset" type="range" min="-4" max="75" value="25"></label>
 <div id="msg">Memuat…</div>
 <div class="pad" id="dir"><button data-k="up" style="grid-area:up" aria-label="Naik">▲</button><button data-k="left" style="grid-area:left" aria-label="Kiri">◀</button><button data-k="down" style="grid-area:down" aria-label="Turun">▼</button><button data-k="right" style="grid-area:right" aria-label="Kanan">▶</button></div>
@@ -258,6 +264,18 @@ const shot=new THREE.SphereGeometry(.22,6,6),drone=new THREE.OctahedronGeometry(
 let crash=0,bul=[],foes=[],score=0,best=0,state='start',t=0,cool=0,last=0,acc=0;
 try{best=+localStorage.getItem('jet3dBest')||0}catch(e){}
 function clear(a){a.forEach(o=>S.remove(o));a.length=0}
+let audioCtx,audioGain,windFilter,engineGain,muted=true;
+function audioStart(){
+ if(audioCtx)return;
+ const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+ audioCtx=new AC();audioGain=audioCtx.createGain();audioGain.gain.value=0;audioGain.connect(audioCtx.destination);
+ const buf=audioCtx.createBuffer(1,audioCtx.sampleRate*2,audioCtx.sampleRate),data=buf.getChannelData(0);
+ let prev=0;for(let i=0;i<data.length;i++){prev=.94*prev+.06*(Math.random()*2-1);data[i]=prev*3}
+ const wind=audioCtx.createBufferSource();wind.buffer=buf;wind.loop=true;
+ windFilter=audioCtx.createBiquadFilter();windFilter.type='lowpass';windFilter.frequency.value=650;wind.connect(windFilter);windFilter.connect(audioGain);wind.start();
+ const engine=audioCtx.createOscillator();engine.type='triangle';engine.frequency.value=48;engineGain=audioCtx.createGain();engineGain.gain.value=.045;engine.connect(engineGain);engineGain.connect(audioGain);engine.start();
+}
+$('audioToggle').onclick=()=>{try{audioStart();if(!audioCtx)return;muted=!muted;audioCtx.resume().catch(()=>{});$('audioToggle').textContent='Audio: '+(muted?'OFF':'ON');$('audioToggle').setAttribute('aria-pressed',String(!muted))}catch(e){$('audioToggle').textContent='Audio unavailable'}};
 function reset(){
   [bul,foes].forEach(clear);jet.position.set(0,9,0);score=0;t=0;cool=0;
   seedI=(Math.random()*0x7fffffff)|0;dist=0;cell=null;
@@ -305,17 +323,18 @@ function loop(now){
   $('hud').textContent='Skor: '+score+'   Terbaik: '+best;
   dome.position.copy(cam.position);disc.position.copy(sunDir).multiplyScalar(320).add(cam.position);
   for(const {c,z} of clouds)c.position.z=((z+dist)%280+280)%280-260;
+if(audioCtx){audioGain.gain.setTargetAtTime(!muted&&state==='play'&&!document.hidden?.22:0,audioCtx.currentTime,.15);windFilter.frequency.setTargetAtTime(650+Math.min(score,600)*.7,audioCtx.currentTime,.2)}
 terrain();forest();R.render(S,cam);requestAnimationFrame(loop);
 }
 const sl=$('sunset');let sunTimer;sl.oninput=()=>{clearTimeout(sunTimer);sunTimer=setTimeout(()=>setSun(+sl.value),120)};sl.onchange=()=>sl.blur();setSun(+sl.value);
 jet.position.set(0,9,0);
-msg.textContent='Jet Tembus Gunung 3D\nPanah/WASD: terbang · Spasi: tembak\nKetuk atau tekan Enter untuk mulai';
+msg.innerHTML='<small>ALPINE FLIGHT · 3D ARCADE</small><h1>JET TEMBUS<br>GUNUNG</h1><p>Jelajahi pegunungan dan raih skor tertinggi.</p><span class="launch">MULAI BERMAIN</span><p>WASD / Panah · Spasi · Kontrol sentuh</p>';
 msg.onclick=reset;
 const map={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',Space:'fire'};
 addEventListener('keydown',e=>{if(map[e.code]){keys[map[e.code]]=true;e.preventDefault()}if(e.code==='Enter'&&state!=='play')reset()});
 addEventListener('keyup',e=>{if(map[e.code])keys[map[e.code]]=false});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=false});
-document.querySelectorAll('button').forEach(b=>{
+document.querySelectorAll('button[data-k]').forEach(b=>{
   const k=b.dataset.k;
   b.onpointerdown=e=>{e.preventDefault();keys[k]=true};
   b.onpointerup=b.onpointerleave=b.onpointercancel=()=>keys[k]=false;
