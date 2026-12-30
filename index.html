@@ -2,8 +2,8 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Jet Tembus Gunung 3D</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Jet Tembus Gunung 3D</title><link rel="manifest" href="./manifest.webmanifest"><meta name="theme-color" content="#071525"><meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="claude:search" content="Game arkade 3D: terbangkan jet dengan kamera dari belakang, tembak drone musuh, dan hindari gunung bersalju yang datang dari depan. Bisa dimainkan dengan keyboard atau layar sentuh.">
 <style>
 :root{box-sizing:border-box;color-scheme:dark;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
@@ -37,17 +37,23 @@ button:active{transform:scale(.95)}
 #msg small{font-size:12px;letter-spacing:.3em;color:#8bd8ff}
 #msg .launch{padding:14px 38px;background:#14618b;border:1px solid #81d8ff;border-radius:8px;box-shadow:0 0 30px #2ea8ff44}
 #msg p{font-size:13px;color:#c4d8e9;margin:0}
+#installBtn{position:absolute;right:14px;top:106px;z-index:5;height:36px;padding:0 12px;font-size:12px;border-radius:8px}
+#rotateHint{display:none;position:fixed;inset:0;z-index:20;background:#061426f5;align-items:center;justify-content:center;text-align:center;padding:28px;font-weight:700}
+#rotateHint .phone{font-size:54px;display:block;animation:turnphone 1.8s ease-in-out infinite alternate}
+@keyframes turnphone{to{transform:rotate(90deg)}}
+@media(orientation:portrait) and (pointer:coarse){#rotateHint{display:flex}#wrap{visibility:hidden}}
+@media(orientation:landscape) and (pointer:coarse){#dir{transform:scale(.78);transform-origin:bottom left;bottom:8px}#act{transform:scale(.82);transform-origin:bottom right;bottom:8px}#wrap{height:100dvh}}
 #quality{position:absolute;right:14px;top:58px;z-index:5;background:#071525;color:white;padding:8px;border-radius:8px;border:1px solid #b5e5ff55}
 </style>
 </head>
 <body>
 <div id="wrap">
 <div id="hud"></div><button id="audioToggle" aria-pressed="false">Audio: OFF</button>
-<select id="quality" aria-label="Kualitas grafis"><option value="low">Grafis rendah</option><option value="medium" selected>Grafis sedang</option><option value="high">Grafis tinggi</option></select><label id="sunbox">Matahari <input id="sunset" type="range" min="-4" max="75" value="25"></label>
+<button id="installBtn" hidden>Install Game</button><select id="quality" aria-label="Kualitas grafis"><option value="low">Grafis rendah</option><option value="medium" selected>Grafis sedang</option><option value="high">Grafis tinggi</option></select><label id="sunbox">Matahari <input id="sunset" type="range" min="-4" max="75" value="25"></label>
 <div id="msg">Memuat…</div>
 <div class="pad" id="dir"><button data-k="up" style="grid-area:up" aria-label="Naik">▲</button><button data-k="left" style="grid-area:left" aria-label="Kiri">◀</button><button data-k="down" style="grid-area:down" aria-label="Turun">▼</button><button data-k="right" style="grid-area:right" aria-label="Kanan">▶</button></div>
 <div class="pad" id="act"><button data-k="fire" id="fire">Tembak</button></div>
-</div>
+</div><div id="rotateHint"><div><span class="phone">📱</span>PUTAR HP LO<br><small>Mainkan dalam mode LANDSCAPE</small></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 const $=id=>document.getElementById(id),wrap=$('wrap'),msg=$('msg'),keys={};
@@ -333,7 +339,12 @@ terrain();forest();R.render(S,cam);requestAnimationFrame(loop);
 const sl=$('sunset');let sunTimer;sl.oninput=()=>{clearTimeout(sunTimer);sunTimer=setTimeout(()=>setSun(+sl.value),120)};sl.onchange=()=>sl.blur();setSun(+sl.value);
 jet.position.set(0,9,0);
 msg.innerHTML='<small>ALPINE FLIGHT · 3D ARCADE</small><h1>JET TEMBUS<br>GUNUNG</h1><p>Jelajahi pegunungan dan raih skor tertinggi.</p><span class="launch">MULAI BERMAIN</span><p>WASD / Panah · Spasi · Kontrol sentuh</p>';
-msg.onclick=reset;
+msg.onclick=()=>{reset();if(screen.orientation&&screen.orientation.lock)screen.orientation.lock('landscape').catch(()=>{});};
+let installPrompt=null;const installBtn=$('installBtn');
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();installPrompt=e;installBtn.hidden=false;});
+installBtn.onclick=async()=>{if(installPrompt){installPrompt.prompt();await installPrompt.userChoice;installPrompt=null;installBtn.hidden=true;}else{msg.style.display='flex';msg.innerHTML='<h1>INSTALL GAME</h1><p>Android: menu browser ⋮ → Install app / Tambahkan ke layar utama.</p><p>iPhone: Share → Add to Home Screen.</p><span class="launch">MENGERTI</span>';msg.onclick=()=>msg.style.display='none';}};
+if('serviceWorker' in navigator)addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+
 const map={ArrowUp:'up',KeyW:'up',ArrowDown:'down',KeyS:'down',ArrowLeft:'left',KeyA:'left',ArrowRight:'right',KeyD:'right',Space:'fire'};
 addEventListener('keydown',e=>{if(map[e.code]){keys[map[e.code]]=true;e.preventDefault()}if(e.code==='Enter'&&state!=='play')reset()});
 addEventListener('keyup',e=>{if(map[e.code])keys[map[e.code]]=false});
