@@ -20,12 +20,18 @@ canvas{display:block}
 #act{right:12px}
 button{height:58px;border:2px solid #fff8;border-radius:14px;background:#0007;color:#fff;font:700 1.2rem system-ui;touch-action:none;user-select:none;-webkit-user-select:none}
 #fire{width:96px;height:96px;border-radius:50%;background:#c62f22cc;font-size:1rem}
+#hud{padding:9px 14px;border:1px solid #b5e5ff55;border-radius:8px;background:#071525a8;letter-spacing:.06em;font-size:.85rem}
+#sunbox{top:62px;background:#07152599;padding:6px 10px;border-radius:6px}
+#wrap:after{content:'';position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 80px #00102466}
+#msg{backdrop-filter:blur(6px);font-weight:600;letter-spacing:.04em;background:linear-gradient(135deg,#07172cce,#19374c99)}
+button{background:linear-gradient(145deg,#274c69bb,#08182bcc);box-shadow:0 4px 15px #0005}
+button:active{transform:scale(.95)}
 </style>
 </head>
 <body>
 <div id="wrap">
 <div id="hud"></div>
-<label id="sunbox">Matahari <input id="sunset" type="range" min="-4" max="75" value="12"></label>
+<label id="sunbox">Matahari <input id="sunset" type="range" min="-4" max="75" value="25"></label>
 <div id="msg">Memuat…</div>
 <div class="pad" id="dir"><button data-k="up" style="grid-area:up" aria-label="Naik">▲</button><button data-k="left" style="grid-area:left" aria-label="Kiri">◀</button><button data-k="down" style="grid-area:down" aria-label="Turun">▼</button><button data-k="right" style="grid-area:right" aria-label="Kanan">▶</button></div>
 <div class="pad" id="act"><button data-k="fire" id="fire">Tembak</button></div>
@@ -35,7 +41,7 @@ button{height:58px;border:2px solid #fff8;border-radius:14px;background:#0007;co
 const $=id=>document.getElementById(id),wrap=$('wrap'),msg=$('msg'),keys={};
 try{
 const R=new THREE.WebGLRenderer({antialias:true});
-R.setPixelRatio(Math.min(devicePixelRatio,2));wrap.prepend(R.domElement);
+R.setPixelRatio(Math.min(devicePixelRatio,matchMedia('(pointer:coarse)').matches?1.35:1.8));wrap.prepend(R.domElement);
 const S=new THREE.Scene();S.fog=new THREE.Fog(0x8cc4ea,80,260);
 const cam=new THREE.PerspectiveCamera(65,1,.1,400);
 const hemi=new THREE.HemisphereLight(0xffffff,0x38523a,.6);S.add(hemi);
@@ -112,11 +118,18 @@ function H(x,w){
   if(h>14.5)h=14.5+5*(1-Math.exp(-(h-14.5)/5));
   return h*ramp;
 }
+// Soft procedural cloud sprites, purely decorative.
+const cloudCanvas=document.createElement('canvas');cloudCanvas.width=cloudCanvas.height=128;
+const cg=cloudCanvas.getContext('2d');
+for(let i=0;i<18;i++){const x=30+Math.random()*68,y=35+Math.random()*58,r=15+Math.random()*22;const g=cg.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,'rgba(255,255,255,.28)');g.addColorStop(1,'rgba(255,255,255,0)');cg.fillStyle=g;cg.fillRect(0,0,128,128)}
+const cloudTexture=new THREE.CanvasTexture(cloudCanvas);
+const clouds=[];
+for(let i=0;i<32;i++){const c=new THREE.Sprite(new THREE.SpriteMaterial({map:cloudTexture,transparent:true,opacity:.65,depthWrite:false}));c.position.set((Math.random()-.5)*250,30+Math.random()*25,-Math.random()*260);c.scale.set(32+Math.random()*28,10+Math.random()*8,1);S.add(c);clouds.push({c,z:c.position.z});}
 const C=3,geo=new THREE.PlaneGeometry(180,300,60,100);
 geo.rotateX(-Math.PI/2);geo.translate(0,0,-120);
 const pos=geo.attributes.position,col=new Float32Array(pos.count*3),tone=new THREE.Color();
 geo.setAttribute('color',new THREE.BufferAttribute(col,3));
-const land=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,roughness:.95,metalness:0}));
+const land=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({vertexColors:true,flatShading:false,roughness:.95,metalness:0}));
 land.frustumCulled=false;S.add(land);
 const COLS=61,ROWS=101,hs=new Float32Array(pos.count);
 const cLow=lin('#5c9a50'),cForest=lin('#3f6b3f'),cRock=lin('#7b7268'),cCliff=lin('#5f5851'),cSnow=lin('#f1f6fb');
@@ -143,7 +156,7 @@ function terrain(){
       tone.toArray(col,i*3);
     }
   }
-  pos.needsUpdate=true;geo.attributes.color.needsUpdate=true;
+  pos.needsUpdate=true;geo.attributes.color.needsUpdate=true;geo.computeVertexNormals();
 }
 // jet tempur bermesin ganda
 const jet=new THREE.Group();S.add(jet);
@@ -271,7 +284,8 @@ function loop(now){
   const P=jet.position;cam.position.set(P.x*.95,P.y+3.2,10);cam.lookAt(P.x,P.y+.8,-10);aim.position.set(P.x,P.y+.2,P.z-30);
   $('hud').textContent='Skor: '+score+'   Terbaik: '+best;
   dome.position.copy(cam.position);disc.position.copy(sunDir).multiplyScalar(320).add(cam.position);
-  terrain();R.render(S,cam);requestAnimationFrame(loop);
+  for(const {c,z} of clouds)c.position.z=((z+dist)%280+280)%280-260;
+terrain();R.render(S,cam);requestAnimationFrame(loop);
 }
 const sl=$('sunset');sl.oninput=()=>setSun(+sl.value);sl.onchange=()=>sl.blur();setSun(+sl.value);
 jet.position.set(0,9,0);
